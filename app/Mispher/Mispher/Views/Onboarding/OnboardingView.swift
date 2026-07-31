@@ -20,6 +20,9 @@ struct OnboardingView: View {
     /// stay pinned, and only the middle scrolls when a step's content is taller than the area between
     /// them. The root fills the whole window so the frosted background always covers it edge to edge -
     /// no native window backing can show through as a grey strip.
+    ///
+    /// `contentWidth` is also the root's *minimum* width, which is load-bearing - see the `minWidth`
+    /// note on the root frame in ``body``.
     static let contentWidth: CGFloat = 580
     static var windowHeight: CGFloat {
         min(750, max(440, (NSScreen.main?.visibleFrame.height ?? 680) - 40))
@@ -44,7 +47,16 @@ struct OnboardingView: View {
         }
         // Fill the whole window so the background below covers every pixel, even if the window frame
         // is a hair taller than the content column.
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        //
+        // The `minWidth` floor is what keeps the window's *initial* size sane. A SwiftUI `Window`
+        // defaults to `.contentMinSize` resizability, so AppKit's `minSize` becomes whatever the
+        // content reports as its minimum - and SwiftUI measures that height at the narrowest width
+        // the content will accept. With no floor, the welcome hero's 36pt type collapses to a ~114pt
+        // column and wraps into a ~2600pt-tall stack, so the window is *born* that tall (hanging off
+        // the bottom of the screen, overriding `defaultSize`) until the configurator resizes it a
+        // runloop turn later. Pinning the minimum to the real width keeps that measurement honest, so
+        // the window opens at the right size instead of being corrected after the fact.
+        .frame(minWidth: Self.contentWidth, maxWidth: .infinity, maxHeight: .infinity)
         .background {
             ZStack {
                 VisualEffectView(material: .hudWindow)
