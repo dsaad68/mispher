@@ -762,7 +762,9 @@ struct MispherApp: App {
                 .environment(mlxModels)
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 580, height: 750)
+        // Same numbers the configurator locks the window to, so it's created at its final size
+        // rather than opening at a hardcoded 750 and being clamped down on shorter displays.
+        .defaultSize(width: OnboardingView.contentWidth, height: OnboardingView.windowHeight)
         .defaultPosition(.center)
     }
 

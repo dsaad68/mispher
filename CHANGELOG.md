@@ -4,6 +4,20 @@ All notable changes to the Mispher app are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- **The setup window no longer opens far taller than the screen.** On first launch the Welcome /
+  setup wizard was created around 2600pt tall - hanging well off the bottom of the display - and only
+  snapped to its intended size a runloop turn later, so setup began with an oversized window that
+  jumped into place. A SwiftUI `Window` can never be smaller than its content's minimum size, and
+  SwiftUI measures that minimum height at the narrowest width the content will accept; because the
+  wizard's root was fully flexible, the welcome hero's 36pt type collapsed into a ~114pt-wide column
+  and wrapped into a ~2600pt-tall stack, which AppKit then had to honour. The root now declares its
+  real minimum width, and the window's default size is derived from the same values the window is
+  locked to instead of a hardcoded 750, so the wizard opens at the correct size on every display.
+
 ## [1.0.5] - 2026-07-07
 
 ### Fixed
