@@ -4,6 +4,19 @@ All notable changes to the Mispher app are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Bluetooth headphones no longer break recording.** Connecting or disconnecting a Bluetooth
+  headset mid-recording (or between recordings) left the capture engine wedged on the torn-down
+  audio device: the overlay sat at "Recording…" but recognized nothing, and only an app restart
+  recovered. The engine also silently fell back to the headset's hands-free microphone after a
+  device change - even with the built-in microphone selected - which degraded capture quality and
+  forced the headset into low-quality hands-free audio. Capture now observes audio configuration
+  changes and rebuilds itself on the intended microphone, and the tap always requests float
+  samples (a hands-free input's native format can be non-float, which was silently dropped).
+
 ## [1.0.5] - 2026-07-07
 
 ### Fixed
