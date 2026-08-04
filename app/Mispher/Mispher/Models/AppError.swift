@@ -4,6 +4,7 @@ import Foundation
 enum AppError: LocalizedError {
     case micPermissionDenied
     case micUnavailable
+    case micDeviceUnavailable
     case modelLoadFailed(String)
     case modelDownloadFailed(String)
     case serverUnreachable
@@ -18,6 +19,8 @@ enum AppError: LocalizedError {
             return "Microphone permission denied. Enable it in System Settings ▸ Privacy & Security ▸ Microphone."
         case .micUnavailable:
             return "No microphone input is available."
+        case .micDeviceUnavailable:
+            return "The microphone you selected isn't available. Reconnect it, or pick another one in Settings ▸ Microphone."
         case .modelLoadFailed(let detail):
             return "Model load failed: \(detail)"
         case .modelDownloadFailed(let detail):

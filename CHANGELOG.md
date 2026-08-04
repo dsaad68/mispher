@@ -8,14 +8,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- **Bluetooth headphones no longer break recording.** Connecting or disconnecting a Bluetooth
-  headset mid-recording (or between recordings) left the capture engine wedged on the torn-down
-  audio device: the overlay sat at "Recording…" but recognized nothing, and only an app restart
-  recovered. The engine also silently fell back to the headset's hands-free microphone after a
-  device change - even with the built-in microphone selected - which degraded capture quality and
-  forced the headset into low-quality hands-free audio. Capture now observes audio configuration
-  changes and rebuilds itself on the intended microphone, and the tap always requests float
-  samples (a hands-free input's native format can be non-float, which was silently dropped).
+- **Bluetooth headphones no longer break recording.** Connecting or disconnecting a headset left
+  recording wedged: the overlay sat on "Listening…" recognizing nothing, and only relaunching the
+  app recovered. `AVAudioEngine` stops itself when the audio hardware is reconfigured and never
+  restarts - nothing was watching for that, so the microphone tap simply went quiet for the rest of
+  the session. Capture now watches for hardware changes on three fronts (the engine's own
+  configuration-change notification, CoreAudio device and default-input listeners, and a watchdog
+  for stalls that arrive with no notification at all) and rebuilds itself on the microphone you
+  chose. If it genuinely cannot recover it now ends the recording with an error instead of waiting
+  forever on audio that is never coming.
+- **A selected microphone is no longer silently swapped for a Bluetooth headset.** macOS makes a
+  freshly connected headset the default input, and capture used to quietly fall back to the default
+  whenever the chosen device could not be bound. So picking the built-in microphone could still
+  record through the headset's low-quality hands-free mic - and using that mic drops the headset out
+  of A2DP, which is what degraded everything it was playing. Your choice is now honoured or reported,
+  never downgraded behind your back.
+- **Fixed a crash when the input hardware changed underneath a recording.** The microphone tap was
+  installed with a cached format that can disagree with the live hardware after a device change -
+  a headset switching the input to its 16 kHz hands-free mic is exactly that - which raises an
+  Objective-C exception that no Swift error handling can catch and takes the app down with it.
+  The tap now follows the bus's real format instead.
 
 ## [1.0.5] - 2026-07-07
 
