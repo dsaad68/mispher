@@ -31,11 +31,17 @@ import os
 ///    rebuilt, and once ``maxRecoveryAttempts`` rebuilds have failed the session fails loudly
 ///    through `onFailure` instead of hanging.
 ///
-/// The engine is built per capture and released in ``stop()``, never held while idle. A long-lived
-/// engine keeps its input node bound to a device that may since have disappeared, and keeps an
-/// input unit alive against the current default input even when the app is doing nothing - and on
-/// a Bluetooth headset an open input is what pins it into the low-quality hands-free (HFP) profile
-/// and wrecks its playback.
+/// A rebuild is not free: it costs about 190ms of captured speech (measured), so capture only
+/// rebuilds when it has to. The hardware listeners fire for *every* audio device on the machine
+/// coming or going, most of which have nothing to do with the microphone in use, and rebuilding on
+/// those would punch a hole in the transcript every time a display or a headset connected.
+///
+/// The engine is built per capture and released in ``stop()``, never held while idle, so a
+/// long-lived engine can't keep its input node bound to a device that has since disappeared. Note
+/// that an idle engine does *not* hold the microphone open - measured:
+/// `kAudioDevicePropertyDeviceIsRunningSomewhere` stays false through construction, touching
+/// `inputNode`, and `prepare()`, and only `start()` turns it on. So this is hygiene, not what keeps
+/// a Bluetooth headset out of its low-quality hands-free profile; capturing from the headset is.
 @MainActor
 final class MicCapture {
     /// Built per capture, released on ``stop()``. See the note on idle input units above.
@@ -49,13 +55,26 @@ final class MicCapture {
     private var activeSink: (@Sendable (AudioSamples) -> Void)?
     private var onFailure: ((Error) -> Void)?
 
+    /// The device the live graph was built against: the chosen one when pinned, otherwise whatever
+    /// was the system default at the time. Comparing it against what CoreAudio reports now is how
+    /// ``deviceBindingIsStale`` tells "our microphone moved" from "an unrelated device was plugged
+    /// in". Recorded rather than read back off the input unit, because an unpinned unit reports an
+    /// internal id (measured: 125 while the default input was 81) that matches no real device.
+    private var boundDeviceID: AudioDeviceID?
+
     private var configChangeObserver: NSObjectProtocol?
     private var hardwareListener: AudioObjectPropertyListenerBlock?
     private var watchdog: Task<Void, Never>?
-    /// Guards against a configuration change and a hardware change racing into two rebuilds.
-    private var isRebuilding = false
-    /// Consecutive failed recoveries; reset the moment audio flows again.
+    /// A rebuild waiting to run, so a burst of notifications produces one rebuild instead of one
+    /// each. One hardware change fires several (the device list and the default input, at least),
+    /// and each arrives as its own hop onto the main actor - sequentially, never nested - so a
+    /// plain "am I already rebuilding?" flag would let every one of them through.
+    private var pendingRebuild: Task<Void, Never>?
+    /// Consecutive rebuilds that did not restore audio, either because the graph would not build
+    /// or because it built and stayed silent. Reset the moment buffers flow again.
     private var recoveryAttempts = 0
+    /// Why the last rebuild failed, so giving up reports that instead of a generic message.
+    private var lastRebuildError: Error?
 
     /// How capture is flowing: how many buffers have ever arrived, and when the last one did.
     /// Written from the realtime audio thread and read by the watchdog on the main actor, hence
@@ -127,13 +146,17 @@ final class MicCapture {
     func stop() {
         watchdog?.cancel()
         watchdog = nil
+        pendingRebuild?.cancel()
+        pendingRebuild = nil
         removeObservers()
         tearDownCapture()
         engine = nil
+        boundDeviceID = nil
         activeDeviceUID = nil
         activeSink = nil
         onFailure = nil
         recoveryAttempts = 0
+        lastRebuildError = nil
     }
 
     // MARK: - Building and tearing down the graph
@@ -168,6 +191,7 @@ final class MicCapture {
 
         // Route capture to the chosen device before the format is read or the engine starts: the
         // input node's format reflects whichever device its audio unit is bound to.
+        boundDeviceID = AudioInputDevices.defaultInputDeviceID()
         if pinDevice, let deviceUID = activeDeviceUID, !deviceUID.isEmpty {
             // An explicit choice is honoured or refused, never silently downgraded. The old
             // fallback to the system default is what let a Bluetooth headset hijack a session that
@@ -182,6 +206,7 @@ final class MicCapture {
             } catch {
                 throw AppError.micDeviceUnavailable
             }
+            boundDeviceID = deviceID
         }
 
         // Only a pre-flight check that there is a usable input at all - the tap below deliberately
@@ -216,16 +241,51 @@ final class MicCapture {
         buffersAtLastBuild = flow.withLock { $0.lastArrival = Date(); return $0.buffers }
     }
 
-    /// Rebuild a live capture in place. Both change observers and the watchdog funnel through
-    /// here, so the `isRebuilding` guard is what keeps two of them from racing.
+    /// Queue a rebuild, collapsing everything that asks for one in the same instant into a single
+    /// pass. Every trigger goes through here rather than calling ``rebuild()`` directly, because a
+    /// single hardware change announces itself several times over and each announcement is its own
+    /// main-actor hop.
+    private func scheduleRebuild() {
+        guard activeSink != nil, pendingRebuild == nil else { return }
+        pendingRebuild = Task { @MainActor [weak self] in
+            // Long enough to gather the notifications one hot-plug produces, short enough to be
+            // inaudible next to the ~190ms the rebuild itself costs.
+            try? await Task.sleep(for: .milliseconds(150))
+            guard let self, !Task.isCancelled else { return }
+            self.pendingRebuild = nil
+            guard self.activeSink != nil else { return }
+            self.rebuild()
+        }
+    }
+
+    /// Rebuild a live capture in place. Only ever reached from ``scheduleRebuild()``, so it never
+    /// overlaps another rebuild.
     private func rebuild() {
-        guard activeSink != nil, !isRebuilding else { return }
-        isRebuilding = true
-        defer { isRebuilding = false }
+        guard activeSink != nil else { return }
+
+        // Count the attempt before making it. A rebuild that throws and a rebuild that succeeds
+        // into silence are the same failure from the caller's seat - audio still isn't arriving -
+        // and both have to walk the budget down, or a capture that can never work again either
+        // rebuilds in a silent loop forever or dies on its first unlucky moment.
+        recoveryAttempts += 1
+        guard recoveryAttempts <= Self.maxRecoveryAttempts else {
+            fail(lastRebuildError ?? AppError.micUnavailable)
+            return
+        }
+
+        // Mark where this attempt starts, whether or not it goes on to succeed. The next stall
+        // check asks "has any audio arrived since we last tried?", and if this only moved on
+        // success, then after any audio had ever flowed the answer would be permanently yes: the
+        // attempt counter would reset on every tick and a capture that can never be rebuilt would
+        // retry forever in silence instead of reporting. Measured that way: 68 failed rebuilds,
+        // no error, session still sitting on "Listening…".
+        buffersAtLastBuild = flow.withLock { $0.buffers }
+
         tearDownCapture()
         do {
             try runCapture()
         } catch {
+            lastRebuildError = error
             // A pinned input unit is measurably more fragile across hardware changes than one left
             // to follow the system default: the same change that leaves a pinned unit unable to
             // start (`kAudioUnitErr_FormatNotSupported`) is absorbed transparently when the unit
@@ -233,7 +293,12 @@ final class MicCapture {
             // the pin captures from that exact same hardware - so it is worth one retry before
             // giving up, and it is never a silent switch to a different microphone.
             if chosenDeviceIsSystemDefault, (try? runCapture(pinDevice: false)) != nil { return }
-            fail(error)
+            // Deliberately no `fail()` here. Audio hardware is briefly unavailable while it
+            // settles - a headset takes a moment to finish arriving, and the device it displaced
+            // can be missing in the meantime - so ending the recording on the first failed attempt
+            // would throw the session away over a blip. A failed build leaves the last-arrival
+            // timestamp untouched, so the watchdog's next poll (~500ms) tries again, and the
+            // attempt budget above is what eventually gives up.
         }
     }
 
@@ -243,6 +308,20 @@ final class MicCapture {
         guard let deviceUID = activeDeviceUID, !deviceUID.isEmpty else { return true }
         guard let chosen = AudioInputDevices.deviceID(forUID: deviceUID) else { return false }
         return chosen == AudioInputDevices.defaultInputDeviceID()
+    }
+
+    /// Whether the running graph is still bound to the microphone it ought to be using. This is
+    /// what keeps an unrelated hot-plug from costing the user a word: the device notifications
+    /// can't say *which* device changed, so capture asks whether its own binding still holds.
+    private var deviceBindingIsStale: Bool {
+        guard let boundDeviceID else { return true }
+        if let deviceUID = activeDeviceUID, !deviceUID.isEmpty {
+            // Pinned: stale once the chosen device is gone, or came back under a new id.
+            return AudioInputDevices.deviceID(forUID: deviceUID) != boundDeviceID
+        }
+        // Following the system default: the input node binds to whichever device was default when
+        // it was created and does not follow later changes, so a new default does need a rebuild.
+        return AudioInputDevices.defaultInputDeviceID() != boundDeviceID
     }
 
     /// Capture is dead and not coming back. Tear everything down, then tell the caller - it owns
@@ -276,7 +355,7 @@ final class MicCapture {
         // The engine posts this for its own start() too, and those arrive with it still running.
         // Only a change that actually stopped the engine has torn capture down.
         guard engine?.isRunning != true else { return }
-        rebuild()
+        scheduleRebuild()
     }
 
     /// CoreAudio-level device changes, which reach us for hardware the engine notification misses
@@ -295,12 +374,16 @@ final class MicCapture {
         }
     }
 
-    /// The device list or the default input changed. Either our device just vanished, or a newly
-    /// connected one has taken over as default - and in the latter case the rebuild is what
-    /// re-pins capture to the device the user actually chose.
+    /// The device list or the default input changed - somewhere on the machine. These fire for
+    /// every audio device coming or going, so most of them are none of our business.
     private func handleHardwareChange() {
         guard activeSink != nil else { return }
-        rebuild()
+        // A running graph still bound to the right microphone is already doing the right thing.
+        // Rebuilding it anyway costs ~190ms of speech (measured: ten device add/removes during a
+        // capture pinned to an untouched built-in mic dropped 1.7s of audio, 16% of the window),
+        // which is a hole in the transcript at exactly the moment someone plugs in a headset.
+        guard engine?.isRunning != true || deviceBindingIsStale else { return }
+        scheduleRebuild()
     }
 
     private func removeObservers() {
@@ -355,15 +438,11 @@ final class MicCapture {
         // Only real buffers since the last build count as recovery - see ``buffersAtLastBuild``.
         if current.buffers > buffersAtLastBuild {
             recoveryAttempts = 0
+            lastRebuildError = nil
         }
         guard Date().timeIntervalSince(current.lastArrival) > Self.stallTimeout else { return }
-        guard recoveryAttempts < Self.maxRecoveryAttempts else {
-            // Rebuilt repeatedly and it still won't produce audio. Better a clear error than a
-            // session that waits forever on a microphone that is never going to speak.
-            fail(AppError.micUnavailable)
-            return
-        }
-        recoveryAttempts += 1
-        rebuild()
+        // ``rebuild()`` owns the attempt budget and the decision to give up, so that a rebuild
+        // that throws and one that succeeds into silence are counted the same way.
+        scheduleRebuild()
     }
 }
