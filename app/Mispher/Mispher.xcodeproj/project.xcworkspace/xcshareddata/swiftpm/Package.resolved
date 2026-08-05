@@ -1,5 +1,5 @@
 {
-  "originHash" : "9c5c0394ceb67665c69fba3ed42a29a4f3c509d7f1f792d22ac0e6a87cb69908",
+  "originHash" : "f94b81239af2c5e5af3211c05ea64f423ddb1775d679104b981cb200b942b6c8",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "7744c2a035c68ec14726c709f031835e3e30bde1",
         "version" : "1.34.0"
+      }
+    },
+    {
+      "identity" : "deepagents-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/dsaad68/deepagents-swift.git",
+      "state" : {
+        "revision" : "c67670a1f27eec0d03e6b29db3c330842cfb5061",
+        "version" : "0.4.0"
       }
     },
     {
