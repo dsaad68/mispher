@@ -226,7 +226,7 @@ final class MicCapture {
         // executor check traps when the audio thread invokes it). It captures only the @Sendable
         // sink and the flow counter. `AudioSamples` carries each buffer's own sample rate onward,
         // so the pipeline follows the hardware wherever it lands.
-        let flow = self.flow
+        let flow = flow
         input.installTap(onBus: 0, bufferSize: 4096, format: nil) { @Sendable buffer, _ in
             flow.withLock { $0.buffers += 1; $0.lastArrival = Date() }
             if let samples = AudioSamples(buffer: buffer) {
@@ -252,9 +252,9 @@ final class MicCapture {
             // inaudible next to the ~190ms the rebuild itself costs.
             try? await Task.sleep(for: .milliseconds(150))
             guard let self, !Task.isCancelled else { return }
-            self.pendingRebuild = nil
-            guard self.activeSink != nil else { return }
-            self.rebuild()
+            pendingRebuild = nil
+            guard activeSink != nil else { return }
+            rebuild()
         }
     }
 
@@ -404,7 +404,7 @@ final class MicCapture {
 
     private static let monitoredSelectors: [AudioObjectPropertySelector] = [
         kAudioHardwarePropertyDevices,
-        kAudioHardwarePropertyDefaultInputDevice,
+        kAudioHardwarePropertyDefaultInputDevice
     ]
 
     private static func systemAddress(
@@ -427,8 +427,8 @@ final class MicCapture {
         watchdog = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
-                guard !Task.isCancelled, let self, self.activeSink != nil else { return }
-                self.checkForStall()
+                guard !Task.isCancelled, let self, activeSink != nil else { return }
+                checkForStall()
             }
         }
     }
