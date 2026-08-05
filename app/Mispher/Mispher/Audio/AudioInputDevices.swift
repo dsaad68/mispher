@@ -45,6 +45,24 @@ enum AudioInputDevices {
         return deviceID
     }
 
+    /// The device macOS is currently treating as the default input, or nil if there isn't one.
+    /// Used to tell "capturing from the chosen device" apart from "capturing from whatever the
+    /// system picked", which matters when a Bluetooth headset makes itself the default.
+    static func defaultInputDeviceID() -> AudioDeviceID? {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDefaultInputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var deviceID = AudioDeviceID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        let status = AudioObjectGetPropertyData(
+            AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &deviceID
+        )
+        guard status == noErr, deviceID != AudioDeviceID(kAudioObjectUnknown) else { return nil }
+        return deviceID
+    }
+
     // MARK: - Private Core Audio plumbing
 
     private static func allDeviceIDs() -> [AudioDeviceID] {

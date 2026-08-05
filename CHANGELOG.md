@@ -18,6 +18,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   real minimum width, and the window's default size is derived from the same values the window is
   locked to instead of a hardcoded 750, so the wizard opens at the correct size on every display.
 
+- **Bluetooth headphones no longer break recording.** Connecting or disconnecting a headset left
+  recording wedged: the overlay sat on "Listening…" recognizing nothing, and only relaunching the
+  app recovered. `AVAudioEngine` stops itself when the audio hardware is reconfigured and never
+  restarts - nothing was watching for that, so the microphone tap simply went quiet for the rest of
+  the session. Capture now watches for hardware changes on three fronts (the engine's own
+  configuration-change notification, CoreAudio device and default-input listeners, and a watchdog
+  for stalls that arrive with no notification at all) and rebuilds itself on the microphone you
+  chose. It rebuilds only when it has to - a rebuild costs a fraction of a second of speech, so a
+  recording that is still running on the right microphone is left alone no matter what else on the
+  machine is being plugged in. A device that is merely slow to settle costs a moment of silence
+  rather than the session; one that genuinely cannot be recovered now ends the recording with an
+  error instead of waiting forever on audio that is never coming.
+- **The microphone you picked is no longer swapped for a Bluetooth headset mid-recording.** macOS
+  makes a freshly connected headset the default input, and capture used to quietly fall back to the
+  default whenever the chosen device could not be bound. So starting a recording on the built-in
+  microphone could still end up going through the headset's low-quality hands-free mic - and using
+  that mic is what drops the headset out of A2DP and degrades whatever it is playing. Your choice is
+  now honoured or reported, never downgraded behind your back. Note this covers audio quality while
+  a recording is running: when Mispher is idle it holds no microphone open at all, so a headset that
+  sounds worse the moment it connects, with no recording in progress, is not something the app is
+  doing.
+- **Fixed a crash when the input hardware changed underneath a recording.** The microphone tap was
+  installed with a cached format that can disagree with the live hardware after a device change -
+  a headset switching the input to its 16 kHz hands-free mic is exactly that - which raises an
+  Objective-C exception that no Swift error handling can catch and takes the app down with it.
+  The tap now follows the bus's real format instead.
+
 ## [1.0.5] - 2026-07-07
 
 ### Fixed
