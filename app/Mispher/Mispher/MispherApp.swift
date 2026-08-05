@@ -396,6 +396,8 @@ private struct MenuBarMenu: View {
                 Hairline().padding(.horizontal, 8).padding(.vertical, 4)
                 MenuBarTranslatePicker(vm: vm)
                 Hairline().padding(.horizontal, 8).padding(.vertical, 4)
+                MenuBarAutoCorrectionToggle(vm: vm)
+                Hairline().padding(.horizontal, 8).padding(.vertical, 4)
             }
 
             MenuBarRow(title: "Open Chat", systemImage: "bubble.left.and.bubble.right", action: onOpen)
@@ -412,6 +414,40 @@ private struct MenuBarMenu: View {
         .background(Palette.bgDeep)
         .preferredColorScheme(.dark)
         .onAppear { vm?.refreshInputDevices() }
+    }
+}
+
+/// The menu bar's "Auto-correction" switch: flips the same stored setting as Settings ▸ Dictation ▸
+/// "Enable Dictation" (``TranscriptionViewModel/dictationEnabled``), which gates the on-device AI
+/// cleanup pass run on a finished transcript. Lives here so a single dictation that must stay
+/// verbatim - a code snippet, a command, a name the model would "fix" - can be taken without a trip
+/// through Settings, mirroring how Microphone and Translate are reachable from the same menu.
+///
+/// One setting, two surfaces: toggling here moves the Settings switch and vice versa, and the
+/// `didSet` on `dictationEnabled` still warms (or releases) the cleanup model, so flipping it back
+/// on from the menu bar has the model ready by the time recording stops.
+private struct MenuBarAutoCorrectionToggle: View {
+    let vm: TranscriptionViewModel
+    @State private var hovering = false
+
+    var body: some View {
+        // Title only, no subtitle: the menu is 216pt wide and `GlassToggleStyle` gives the label
+        // what the 38pt switch leaves, so an explanatory second line would truncate. The switch
+        // position carries the state, exactly as it does everywhere else in the app.
+        Toggle(isOn: Binding(get: { vm.dictationEnabled }, set: { vm.dictationEnabled = $0 })) {
+            Text("Auto-correction")
+                .font(.sans(12.5, weight: .medium))
+                .foregroundStyle(Palette.fg)
+                .lineLimit(1)
+        }
+        .toggleStyle(GlassToggleStyle())
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(hovering ? Palette.accent.opacity(0.14) : .clear)
+        )
+        .onHover { hovering = $0 }
     }
 }
 

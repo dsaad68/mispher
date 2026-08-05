@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Auto-correction is now a menu bar switch.** Dictation's AI cleanup pass could only be turned
+  off in Settings ▸ Dictation, which is the wrong place for it: whether a transcript should be
+  polished or left verbatim is a per-dictation decision, not a preference you set once. Dictating a
+  command, a file path, an identifier, or a name the model "fixes" into something else meant either
+  a trip through Settings and back, or editing the result by hand. **Auto-correction** now sits in
+  the menu bar beside Microphone and Translate, one click from wherever you are dictating. It is the
+  same setting as Settings ▸ Dictation ▸ "Enable Dictation" - moving one moves the other - so
+  turning it back on still warms the cleanup model in time for the next recording.
+
 ### Fixed
 
 - **The setup window no longer opens far taller than the screen.** On first launch the Welcome /
