@@ -242,7 +242,8 @@ struct SettingsView: View {
                     SettingToggleRow(
                         title: "Enable Dictation",
                         subtitle: "After recording, send the transcript to an on-device model to fix and clean it up "
-                            + "- punctuation, capitalization, numbers, and filler. Transcription itself always works.",
+                            + "- punctuation, capitalization, numbers, and filler. Transcription itself always works. "
+                            + "Also in the menu bar as “Auto-correction”, to turn off for one verbatim dictation.",
                         isOn: Binding(get: { vm.dictationEnabled }, set: { vm.dictationEnabled = $0 })
                     )
                 }
