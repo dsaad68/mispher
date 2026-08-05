@@ -32,7 +32,8 @@ mkdir -p "$out"
 
 echo "==> Archiving (Release, Developer ID signing)..."
 xcodebuild -project "$proj" -scheme Mispher -configuration Release \
-	-destination 'generic/platform=macOS' -archivePath "$archive" archive
+	-destination 'generic/platform=macOS' -archivePath "$archive" \
+	-skipPackagePluginValidation -skipMacroValidation archive
 
 echo "==> Exporting the signed .app..."
 xcodebuild -exportArchive -archivePath "$archive" \
