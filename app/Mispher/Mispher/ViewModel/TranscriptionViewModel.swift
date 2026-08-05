@@ -880,7 +880,11 @@ final class TranscriptionViewModel {
         }
 
         do {
-            try mic.start(deviceUID: selectedInputDeviceUID) { samples in continuation.yield(samples) }
+            try mic.start(deviceUID: selectedInputDeviceUID) { samples in
+                continuation.yield(samples)
+            } onFailure: { [weak self] error in
+                Task { @MainActor in await self?.failActiveSession(error) }
+            }
         } catch {
             let message = Self.describe(error)
             await abortSession()
@@ -927,7 +931,11 @@ final class TranscriptionViewModel {
     private func resume() async {
         guard state == .paused, let continuation = streamContinuation else { return }
         do {
-            try mic.start(deviceUID: selectedInputDeviceUID) { samples in continuation.yield(samples) }
+            try mic.start(deviceUID: selectedInputDeviceUID) { samples in
+                continuation.yield(samples)
+            } onFailure: { [weak self] error in
+                Task { @MainActor in await self?.failActiveSession(error) }
+            }
         } catch {
             let message = Self.describe(error)
             await abortSession()
@@ -1118,6 +1126,18 @@ final class TranscriptionViewModel {
         consumerTask = nil
         _ = try? await engine?.finishSession()
         resetSessionCapture()
+    }
+
+    /// Capture died mid-session and ``MicCapture`` could not bring it back - the chosen device was
+    /// unplugged, or the audio graph refused to rebuild after a hardware change. End the session
+    /// with a visible error: the sample stream will never yield again, so without this the overlay
+    /// sits on "Listening…" until the app is restarted.
+    private func failActiveSession(_ error: Error) async {
+        guard isSessionActive else { return } // already finalized or torn down
+        let message = Self.describe(error)
+        await abortSession()
+        state = .error(message)
+        statusMessage = message
     }
 
     // Helpers are split into extensions to keep this file within the length limit: persistence in
