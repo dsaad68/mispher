@@ -618,13 +618,6 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCLocalSwiftPackageReference section */
-		C0DE0000000000000000C003 /* XCRemoteSwiftPackageReference "deepagents-swift" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/dsaad68/deepagents-swift.git"; requirement = { kind = exactVersion; version = "0.4.0"; };
-		};
-/* End XCLocalSwiftPackageReference section */
-
 /* Begin XCRemoteSwiftPackageReference section */
 		C0DE0000000000000000B001 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -678,6 +671,14 @@
 			requirement = {
 				kind = upToNextMajorVersion;
 				minimumVersion = 1.5.0;
+			};
+		};
+		C0DE0000000000000000C003 /* XCRemoteSwiftPackageReference "deepagents-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/dsaad68/deepagents-swift.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.4.0;
 			};
 		};
 		FADE0000000000000000A001 /* XCRemoteSwiftPackageReference "FluidAudio" */ = {
