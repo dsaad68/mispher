@@ -149,6 +149,10 @@ final class TranscriptionViewModel {
     /// The on-device DeepAgent's model + idle-timeout choices (Ask "DeepAgent" entry); see ``DeepAgentSettings``.
     let deepAgent = DeepAgentSettings()
 
+    /// On-disk prefill-cache limits and usage (Cache tab); see ``PrefixCacheSettings``. Pushes to
+    /// ``PrefixKVStore`` from its own `init`, so the store is configured before any model turn.
+    let prefixCache = PrefixCacheSettings()
+
     /// True when the HUD body shows the standalone, type-only chat instead of the
     /// transcript + record controls. Transient (not persisted): chat is a session-like UI
     /// state, so a fresh launch always opens in transcription. The chat runs the same Ask

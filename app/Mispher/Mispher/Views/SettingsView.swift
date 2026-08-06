@@ -120,6 +120,7 @@ struct SettingsView: View {
                     case .shortcuts: shortcutsTab
                     case .models: ModelManagerView()
                     case .localModels: LocalModelsView()
+                    case .cache: PrefixCacheView()
                     case .middleware: MiddlewareView()
                     case .mcp: MCPServersView()
                     case .advanced: advancedTab
@@ -1019,8 +1020,8 @@ extension SettingsView {
 /// The Settings panes, in sidebar order. Internal (not private) so the onboarding "power
 /// features" step can deep-link to a pane via ``TranscriptionViewModel/pendingSettingsTab``.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, dictation, rewrite, translate, ask, shortcuts, models, localModels, middleware, mcp,
-         advanced, about
+    case general, dictation, rewrite, translate, ask, shortcuts, models, localModels, cache, middleware,
+         mcp, advanced, about
 
     var id: String { rawValue }
 
@@ -1034,6 +1035,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .shortcuts: return "Shortcuts"
         case .models: return "ASR Models"
         case .localModels: return "Local models"
+        case .cache: return "Cache"
         case .middleware: return "Middleware"
         case .mcp: return "MCP Servers"
         case .advanced: return "Advanced"
@@ -1051,6 +1053,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .shortcuts: return "keyboard"
         case .models: return "cpu"
         case .localModels: return "memorychip"
+        case .cache: return "externaldrive"
         case .middleware: return "puzzlepiece.extension"
         case .mcp: return "powerplug"
         case .advanced: return "wrench.and.screwdriver"

@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **A Cache tab, for the prefill cache nothing used to show you.** The agent's prompt is the same
+  at the start of every turn, so its processed form is saved and reused - on disk too, which is why
+  a relaunch answers quickly instead of pausing first. That cache lives in `~/.cache`, outside the
+  app, and had no readout and no way to clear it; on this machine it had grown to 359 MB with a
+  single 260 MB file. The new tab shows what each model is holding, lets you delete one model's
+  cache or all of it, and sets two limits: snapshots per model, and a total size. Turning the
+  cache off no longer means living with whatever it already wrote.
 - **The agent can inspect files, read git history, search your Mac, and run shell commands - once
   you turn them on.** Text tools, Git, System and Shell were listed in Settings - Middleware but
   never actually registered, so six of that pane's ten toggles moved nothing. They are wired up
