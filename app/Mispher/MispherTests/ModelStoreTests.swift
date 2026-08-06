@@ -66,6 +66,52 @@ struct ModelStoreTests {
         #expect(ModelStore.bundleComplete(at: dir, required: ModelStore.nemotronRequiredFiles))
     }
 
+    // MARK: - Paraformer (Mandarin)
+
+    @Test func aCompleteParaformerBundleIsFoundForEachPrecision() {
+        // Pins our file-name understanding against FluidAudio's own check: if upstream renames a
+        // stage, this fails here rather than as a downloaded model reporting itself missing.
+        for int8 in [true, false] {
+            let dir = tempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            touch(Array(ModelStore.paraformerRequiredFiles(int8: int8)), in: dir)
+            #expect(ModelStore.paraformerBundleComplete(at: dir, int8: int8))
+        }
+    }
+
+    @Test func aPartialParaformerBundleIsNotComplete() {
+        for int8 in [true, false] {
+            let required = Array(ModelStore.paraformerRequiredFiles(int8: int8))
+            // Drop one file at a time: every entry has to be load-bearing, or the set is wrong.
+            for omitted in required {
+                let dir = tempDir()
+                defer { try? FileManager.default.removeItem(at: dir) }
+                touch(required.filter { $0 != omitted }, in: dir)
+                #expect(
+                    !ModelStore.paraformerBundleComplete(at: dir, int8: int8),
+                    "missing \(omitted) still counted as a complete int8=\(int8) bundle"
+                )
+            }
+        }
+    }
+
+    @Test func onePrecisionOnDiskDoesNotMakeTheOtherLookPresent() {
+        // The two Settings rows share a download but not their weights; a half-fetched repo must
+        // not offer Delete for the precision it never got.
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        touch(Array(ModelStore.paraformerRequiredFiles(int8: true)), in: dir)
+        #expect(ModelStore.paraformerBundleComplete(at: dir, int8: true))
+        #expect(!ModelStore.paraformerBundleComplete(at: dir, int8: false))
+    }
+
+    @Test func paraformerLivesUnderTheFluidAudioCacheRoot() {
+        // Delete targets this directory, so a wrong path silently no-ops (Settings keeps offering
+        // Delete) or, worse, points somewhere else under Application Support.
+        #expect(ModelStore.paraformerDirectory.deletingLastPathComponent() == ModelStore.cacheRoot)
+        #expect(ModelStore.paraformerDirectory.lastPathComponent.contains("paraformer"))
+    }
+
     @Test func mlpackageVariantSatisfiesAnMlmodelcRequirement() {
         let dir = tempDir()
         defer { try? FileManager.default.removeItem(at: dir) }

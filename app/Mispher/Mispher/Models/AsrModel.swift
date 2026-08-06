@@ -21,6 +21,23 @@ enum AsrModel: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
+    /// The model a persisted selection names, mapping retired case names onto what replaced them;
+    /// `nil` when the value names nothing we still ship (the caller falls back to the default).
+    ///
+    /// Renaming a case changes its raw value, so without this a user who had picked the renamed
+    /// model is silently dropped back to the English default with no explanation.
+    static func persisted(_ raw: String) -> AsrModel? {
+        AsrModel(rawValue: raw) ?? renamed[raw]
+    }
+
+    /// Retired raw values → their replacements. The Parakeet CTC zh-CN rows went first: FluidAudio
+    /// deleted that experimental model, and Mandarin now runs on Paraformer-large (zh) at the
+    /// matching precision (its fp16 row standing in for the CTC build's fp32).
+    static let renamed: [String: AsrModel] = [
+        "parakeetCtcInt8": .paraformerZhInt8,
+        "parakeetCtcFp32": .paraformerZhFp16
+    ]
+
     /// For the two Paraformer rows, which weight precision this case runs (nil otherwise).
     /// Kept as a `Bool?` rather than FluidAudio's `ParaformerPrecision` so the model layer
     /// stays free of the ASR dependency.

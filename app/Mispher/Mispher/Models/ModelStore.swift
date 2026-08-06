@@ -52,10 +52,29 @@ enum ModelStore {
         case .paraformerZhInt8, .paraformerZhFp16:
             // Both precisions live in one bundle (downloaded together), but each row
             // still checks its own weights so a partial fetch can't report as complete.
-            return ParaformerModels.modelsExist(
-                at: paraformerDirectory, precision: model.paraformerUseInt8 == true ? .int8 : .fp16
+            return paraformerBundleComplete(
+                at: paraformerDirectory, int8: model.paraformerUseInt8 == true
             )
         }
+    }
+
+    /// FluidAudio's own completeness check for a Paraformer bundle, re-exposed so tests can drive
+    /// the production path against a temp directory without importing FluidAudio.
+    static func paraformerBundleComplete(at directory: URL, int8: Bool) -> Bool {
+        ParaformerModels.modelsExist(at: directory, precision: int8 ? .int8 : .fp16)
+    }
+
+    /// The files a Paraformer bundle needs for one precision. Mirrors what
+    /// `paraformerBundleComplete` requires; a test pins the two against each other, so an upstream
+    /// rename shows up here rather than as a model that silently reports as missing.
+    static func paraformerRequiredFiles(int8: Bool) -> Set<String> {
+        [
+            ModelNames.ParaformerZh.preprocessorFile,
+            (int8 ? ModelNames.ParaformerZh.encoderInt8 : ModelNames.ParaformerZh.encoder) + ".mlmodelc",
+            ModelNames.ParaformerZh.cifAlphasFile,
+            (int8 ? ModelNames.ParaformerZh.decoderInt8 : ModelNames.ParaformerZh.decoder) + ".mlmodelc",
+            ModelNames.ParaformerZh.vocabularyFile
+        ]
     }
 
     // MARK: - Download
