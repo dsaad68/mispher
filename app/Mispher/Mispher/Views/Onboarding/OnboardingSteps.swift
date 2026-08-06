@@ -585,6 +585,89 @@ struct OnboardingAskStep: View {
     }
 }
 
+// MARK: - Agent tools (capabilities that ship off)
+
+/// The capabilities ``MispherDeepAgent/defaultDisabledMiddleware`` turns off on first launch, in
+/// one place the user actually sees during setup - rather than buried in Settings behind a toggle
+/// nobody knows to look for.
+///
+/// Writes straight through to `vm.agentToolPolicy`, whose `didSet` persists and pushes to the model
+/// manager, so a toggle here takes effect immediately and survives skipping the rest of the wizard.
+struct OnboardingAgentToolsStep: View {
+    @Environment(TranscriptionViewModel.self) private var vm
+
+    /// Least to most powerful, so the shell is the last thing read rather than the first.
+    private let capabilities: [MiddlewareDescriptor] = [
+        MiddlewareCatalog.git, MiddlewareCatalog.text, MiddlewareCatalog.macos, MiddlewareCatalog.shell
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            OnboardingNote(
+                text: "The agent can inspect files, read a repository's git history, search your Mac, and "
+                    + "run shell commands. These stay off until you switch them on - they reach outside "
+                    + "the conversation, so it should be your call."
+            )
+            SettingsCard {
+                ForEach(Array(capabilities.enumerated()), id: \.element.id) { index, descriptor in
+                    if index > 0 { Hairline().opacity(0.5) }
+                    OnboardingCapabilityRow(
+                        descriptor: descriptor,
+                        isAdvanced: descriptor.id == "shell",
+                        isOn: Binding(
+                            get: { !vm.agentToolPolicy.disabledMiddleware.contains(descriptor.id) },
+                            set: { on in
+                                if on {
+                                    vm.agentToolPolicy.disabledMiddleware.remove(descriptor.id)
+                                } else {
+                                    vm.agentToolPolicy.disabledMiddleware.insert(descriptor.id)
+                                }
+                            }
+                        )
+                    )
+                }
+            }
+            OnboardingInfoBox(
+                text: "These work in your home folder, and each one asks before it runs. Shell commands "
+                    + "that could destroy data are always blocked. Change any of this later in "
+                    + "Settings - Middleware."
+            )
+        }
+    }
+}
+
+/// One capability: icon, name, one-line summary, and a master toggle.
+///
+/// Deliberately not `MiddlewareView`'s card - that one also hosts the per-tool Approve/Ask/Deny
+/// editor, which is far more than a setup wizard should put in front of someone. The copy comes
+/// from the same ``MiddlewareDescriptor``, so the two panes cannot drift.
+private struct OnboardingCapabilityRow: View {
+    let descriptor: MiddlewareDescriptor
+    let isAdvanced: Bool
+    @Binding var isOn: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: descriptor.systemImage)
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.fg2)
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(descriptor.displayName).font(.sans(12.5, weight: .medium)).foregroundStyle(Palette.fg)
+                    if isAdvanced { Badge(text: "Advanced", tint: Palette.warm) }
+                }
+                Text(descriptor.summary)
+                    .font(.sans(11))
+                    .foregroundStyle(Palette.fg2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Toggle("", isOn: $isOn).labelsHidden().toggleStyle(GlassToggleStyle())
+        }
+    }
+}
+
 // MARK: - Power features (MCP / middleware pointers)
 
 struct OnboardingPowerStep: View {

@@ -265,16 +265,31 @@ extension TranscriptionViewModel {
 
     // MARK: - Agent tool policy persistence
 
-    static func loadAgentToolPolicy() -> AgentToolPolicy {
-        guard let data = UserDefaults.standard.data(forKey: agentToolPolicyKey) else {
-            return AgentToolPolicy()
-        }
-        return (try? JSONDecoder().decode(AgentToolPolicy.self, from: data)) ?? AgentToolPolicy()
+    /// Marker for the one-shot seeding of ``MispherDeepAgent/defaultDisabledMiddleware``.
+    ///
+    /// Kept out of the policy blob deliberately. `AgentToolPolicy` decodes every field with
+    /// `decodeIfPresent ?? default`, so a stored `disabledMiddleware: []` - what every existing
+    /// install has - is indistinguishable from a deliberate "nothing disabled" and would shadow
+    /// any new default forever. A separate marker lets the seed reach those users exactly once,
+    /// and never come back after they turn a capability on.
+    static let middlewareDefaultsSeededKey = "mispher.agentMiddlewareDefaultsSeeded"
+
+    static func loadAgentToolPolicy(defaults: UserDefaults = .standard) -> AgentToolPolicy {
+        var policy = defaults.data(forKey: agentToolPolicyKey)
+            .flatMap { try? JSONDecoder().decode(AgentToolPolicy.self, from: $0) } ?? AgentToolPolicy()
+        guard defaults.object(forKey: middlewareDefaultsSeededKey) == nil else { return policy }
+        // `formUnion`, not assignment: whatever the user had already turned off stays off.
+        policy.disabledMiddleware.formUnion(MispherDeepAgent.defaultDisabledMiddleware)
+        defaults.set(true, forKey: middlewareDefaultsSeededKey)
+        // Persist immediately so `disabledMiddleware` stays the single source of truth and the
+        // Middleware pane has nothing to re-derive.
+        saveAgentToolPolicy(policy, defaults: defaults)
+        return policy
     }
 
-    static func saveAgentToolPolicy(_ policy: AgentToolPolicy) {
+    static func saveAgentToolPolicy(_ policy: AgentToolPolicy, defaults: UserDefaults = .standard) {
         if let data = try? JSONEncoder().encode(policy) {
-            UserDefaults.standard.set(data, forKey: agentToolPolicyKey)
+            defaults.set(data, forKey: agentToolPolicyKey)
         }
     }
 

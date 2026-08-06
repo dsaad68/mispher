@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **The agent can inspect files, read git history, search your Mac, and run shell commands - once
+  you turn them on.** Text tools, Git, System and Shell were listed in Settings - Middleware but
+  never actually registered, so six of that pane's ten toggles moved nothing. They are wired up
+  now, and ship **off**: they reach outside the conversation, and they work in your home folder,
+  so switching them on should be a decision rather than a default. A new **Agent tools** step in
+  setup offers them in one place, and Settings - Middleware now lists only capabilities the app can
+  really run. Each tool still asks before it runs, and shell commands that could destroy data are
+  blocked outright.
+
 ## [1.1.0] - 2026-08-06
 
 ### Changed

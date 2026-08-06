@@ -12,6 +12,13 @@ import SwiftUI
 struct MiddlewareView: View {
     @Environment(TranscriptionViewModel.self) private var vm
 
+    /// Only what ``MispherDeepAgent`` actually registers. The catalog also carries `web` and
+    /// `search`, which the app never builds - a toggle for a middleware that never runs is worse
+    /// than no toggle at all.
+    private var supported: [MiddlewareDescriptor] {
+        MiddlewareCatalog.all.filter { MispherDeepAgent.supportedMiddlewareIDs.contains($0.id) }
+    }
+
     var body: some View {
         @Bindable var vm = vm
 
@@ -27,7 +34,7 @@ struct MiddlewareView: View {
                 .foregroundStyle(Palette.fg2)
                 .fixedSize(horizontal: false, vertical: true)
 
-                ForEach(MiddlewareCatalog.all) { descriptor in
+                ForEach(supported) { descriptor in
                     SettingsCard {
                         MiddlewareCard(descriptor: descriptor, policy: $vm.agentToolPolicy)
                     }

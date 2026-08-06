@@ -122,7 +122,12 @@ public final class MlxModelManager {
     /// The MCP servers + tool activation/approval policy the deep agent should use, pushed from
     /// the view model (``setAgentToolConfig(mcpServers:policy:)``) so they're current at run time.
     @ObservationIgnored private var mcpServers: [MCPServerConfig] = []
-    @ObservationIgnored private var agentToolPolicy = AgentToolPolicy()
+    // Seeded with the capabilities that ship off, not a bare policy: this is only a placeholder
+    // until `setAgentToolConfig` lands, but a run in that window would otherwise see nothing
+    // disabled and register the lot.
+    @ObservationIgnored private var agentToolPolicy = AgentToolPolicy(
+        disabledMiddleware: MispherDeepAgent.defaultDisabledMiddleware
+    )
     /// The reused MCP client - it holds persistent sessions and live stdio subprocesses, so it
     /// must outlive a single run. Rebuilt only when the enabled-server set changes (keyed by its
     /// hash) and reaped on ``teardownMCP()``.

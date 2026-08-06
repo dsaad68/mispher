@@ -160,4 +160,95 @@ struct DeepAgentTests {
         let result = events.toolCompletedResults.first { $0.name == "task" }?.result ?? ""
         #expect(result.contains("unknown subagent")) // general-purpose is no longer registered
     }
+
+    // MARK: - Command-line capabilities
+
+    /// Nothing that reaches outside the conversation exists without an approver to ask. The app
+    /// passes one whenever the HUD is there to show a card; a headless build gets the in-memory
+    /// scratch filesystem and nothing else.
+    @Test func commandLineCapabilitiesNeedAnApprover() {
+        let ungated = MispherDeepAgent.make(textModel: FakeChatModel(answer: "x"))
+        let ungatedTools = ungated.tools.map(\.name)
+        for name in ["git_status", "head", "mdfind", "shell"] {
+            #expect(!ungatedTools.contains(name), "\(name) reached an agent with no approver")
+        }
+
+        let gated = MispherDeepAgent.make(
+            textModel: FakeChatModel(answer: "x"), approvalHandler: { _ in .approve }
+        )
+        let gatedTools = gated.tools.map(\.name)
+        for name in ["git_status", "head", "mdfind", "shell"] {
+            #expect(gatedTools.contains(name), "\(name) missing from a gated agent")
+        }
+    }
+
+    @Test func theSeededDefaultPolicyLeavesTheCommandLineCapabilitiesOff() {
+        let agent = MispherDeepAgent.make(
+            textModel: FakeChatModel(answer: "x"), approvalHandler: { _ in .approve },
+            policy: AgentToolPolicy(disabledMiddleware: MispherDeepAgent.defaultDisabledMiddleware)
+        )
+        let tools = agent.tools.map(\.name)
+        for name in ["git_status", "git_diff", "head", "tail", "diff", "mdfind", "open", "say", "notify", "shell"] {
+            #expect(!tools.contains(name), "\(name) is on under the shipping default")
+        }
+        // The capabilities that ship on are untouched.
+        #expect(tools.contains("read_clipboard"))
+        #expect(tools.contains("write_file"))
+        #expect(tools.contains("write_todos"))
+        #expect(tools.contains("task"))
+    }
+
+    @Test func disablingOneCapabilityLeavesTheRest() {
+        let agent = MispherDeepAgent.make(
+            textModel: FakeChatModel(answer: "x"), approvalHandler: { _ in .approve },
+            policy: AgentToolPolicy(disabledMiddleware: ["macos"])
+        )
+        let tools = agent.tools.map(\.name)
+        #expect(!tools.contains("mdfind"))
+        #expect(tools.contains("git_status"))
+        #expect(tools.contains("head"))
+        #expect(tools.contains("shell"))
+    }
+
+    /// `.failover` forces the local shell on, so the middleware layer has to agree with
+    /// `AgentToolPolicy.localShellEnabled` even when a stale `disabledMiddleware` entry says no.
+    @Test func failoverSandboxKeepsShellPastAStaleDisable() {
+        let agent = MispherDeepAgent.make(
+            textModel: FakeChatModel(answer: "x"), approvalHandler: { _ in .approve },
+            policy: AgentToolPolicy(disabledMiddleware: ["shell"], sandbox: .failover)
+        )
+        #expect(agent.tools.map(\.name).contains("shell"))
+    }
+
+    /// The Middleware pane offers exactly what the agent registers. Before this, six of its ten
+    /// toggles moved nothing at all.
+    @Test func everySupportedMiddlewareActuallyRegisters() {
+        let agent = MispherDeepAgent.make(
+            textModel: FakeChatModel(answer: "x"),
+            visionModel: FakeChatModel(answer: "x", supportsVision: true),
+            approvalHandler: { _ in .approve }
+        )
+        let tools = Set(agent.tools.map(\.name))
+        for descriptor in MiddlewareCatalog.all
+            where MispherDeepAgent.supportedMiddlewareIDs.contains(descriptor.id) {
+            for tool in descriptor.tools {
+                #expect(tools.contains(tool.name), "\(descriptor.id) offers \(tool.name), which never registers")
+            }
+        }
+        // …and nothing it does not offer.
+        for descriptor in MiddlewareCatalog.all
+            where !MispherDeepAgent.supportedMiddlewareIDs.contains(descriptor.id) {
+            for tool in descriptor.tools {
+                #expect(!tools.contains(tool.name), "\(descriptor.id) is unsupported but \(tool.name) registered")
+            }
+        }
+    }
+
+    @Test func theShippingDefaultsNameRealCapabilities() {
+        let known = Set(MiddlewareCatalog.all.map(\.id))
+        // A typo here would silently disable nothing at all.
+        #expect(MispherDeepAgent.defaultDisabledMiddleware.isSubset(of: known))
+        #expect(MispherDeepAgent.supportedMiddlewareIDs.isSubset(of: known))
+        #expect(MispherDeepAgent.defaultDisabledMiddleware.isSubset(of: MispherDeepAgent.supportedMiddlewareIDs))
+    }
 }

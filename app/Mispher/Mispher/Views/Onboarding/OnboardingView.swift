@@ -156,6 +156,7 @@ struct OnboardingView: View {
         case .rewrite: OnboardingRewriteStep()
         case .translate: OnboardingTranslateStep()
         case .ask: OnboardingAskStep()
+        case .agentTools: OnboardingAgentToolsStep()
         case .power: OnboardingPowerStep()
         case .finish: OnboardingFinishStep()
         }
@@ -223,14 +224,16 @@ struct OnboardingView: View {
 /// The wizard's steps, in the order the user asked for. `rawValue` drives forward / back navigation
 /// and the progress dots.
 enum OnboardingStep: Int, CaseIterable, Identifiable {
-    case welcome, asr, microphone, presentation, control, cleanup, rewrite, translate, ask, power, finish
+    case welcome, asr, microphone, presentation, control, cleanup, rewrite, translate, ask, agentTools,
+         power, finish
 
     var id: Int { rawValue }
 
-    /// Cleanup / rewrite / translate / ask / power are optional features, so their steps offer a "Skip".
+    /// Cleanup / rewrite / translate / ask / agent tools / power are optional features, so their
+    /// steps offer a "Skip".
     var isSkippable: Bool {
         switch self {
-        case .cleanup, .rewrite, .translate, .ask, .power: return true
+        case .cleanup, .rewrite, .translate, .ask, .agentTools, .power: return true
         case .welcome, .asr, .microphone, .presentation, .control, .finish: return false
         }
     }
@@ -246,6 +249,7 @@ enum OnboardingStep: Int, CaseIterable, Identifiable {
         case .rewrite: return "Rewrite by voice"
         case .translate: return "Translate"
         case .ask: return "Ask"
+        case .agentTools: return "Agent tools"
         case .power: return "Power features"
         case .finish: return "You're all set"
         }
@@ -262,6 +266,9 @@ enum OnboardingStep: Int, CaseIterable, Identifiable {
         case .rewrite: return "Highlight text anywhere, then speak an edit to replace it in place. Optional."
         case .translate: return "Translate your speech into another language as you go. Optional."
         case .ask: return "Send your speech to an on-device model or agent for an answer. Optional."
+        case .agentTools:
+            return "Let the agent read files, check git history, search your Mac, and run commands. "
+                + "All off until you turn them on. Optional."
         case .power: return "Fine-tune your shortcuts, and connect MCP tools and middleware for the agent."
         case .finish: return "Everything's saved. You can change any of this later in Settings."
         }

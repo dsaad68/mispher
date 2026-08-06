@@ -15,6 +15,22 @@ import Foundation
 /// forwards the pending screenshot into the subagent's first turn, and the `vision` subagent runs
 /// the VL model (`supportsVision: true`) — the only model in this setup that can actually see it.
 enum MispherDeepAgent {
+    /// Capabilities that ship **off**, seeded into the stored policy on first launch (see
+    /// ``TranscriptionViewModel/loadAgentToolPolicy(defaults:)``).
+    ///
+    /// All four reach outside the conversation - the shell runs arbitrary commands, `mdfind`
+    /// searches the whole Mac - and all four are rooted at the user's home folder, because nothing
+    /// in the app passes a `workingDirectory` yet. They are worth having, but only when the user
+    /// has asked for them: in onboarding, or Settings - Middleware.
+    static let defaultDisabledMiddleware: Set<String> = ["git", "text", "macos", "shell"]
+
+    /// The capabilities this agent actually registers - what Settings - Middleware may offer.
+    /// `web` and `search` are catalog entries the app does not wire, and a toggle for a middleware
+    /// that never runs is worse than no toggle at all.
+    static let supportedMiddlewareIDs: Set<String> = [
+        "screenshot", "clipboard", "apple_notes", "filesystem", "text", "git", "macos", "shell"
+    ]
+
     /// Build the deep agent. `textModel` is the planner (8B-A1B); `visionModel` is the VL model the
     /// `vision` subagent runs on and the only one that renders the forwarded image, or `nil` for a
     /// blind planner (vision "None": no vision subagent and no screen capture).
@@ -57,15 +73,39 @@ enum MispherDeepAgent {
             )
         }
 
+        // Gating (and real-disk access) only applies when there's an approver to ask; otherwise
+        // the agent runs ungated on the in-memory scratch filesystem, as before.
+        let gated = approvalHandler != nil
+        // One root for every capability that touches the disk, so the filesystem tools and the
+        // command-line ones can never disagree about where they are.
+        let workspace = WorkspaceRoot(
+            rootURL: workingDirectory ?? FileManager.default.homeDirectoryForCurrentUser
+        )
+
         // Capability middleware - screen capture (non-attaching: the blind planner forwards captures
         // to the vision subagent), the clipboard, and Apple Notes - minus any the user turned off. MCP
         // tools (already loaded) ride along as one more middleware contributing to the main agent. Each
         // middleware brings its own prompt guidance with its tools. Screen capture is pointless without
         // a vision subagent to forward the (non-attached) capture to, so it rides along only with one.
+        //
+        // The command-line capabilities - text, git, system, shell - reach outside the conversation,
+        // so they exist only alongside an approver, and ship disabled (see
+        // ``defaultDisabledMiddleware``). Mirrors ripple's preset.
         var middleware: [any AgentMiddleware] = []
         if vision != nil { middleware.append(ScreenshotMiddleware(attachToConversation: false)) }
         middleware += [ClipboardMiddleware(), AppleNotesMiddleware()]
-        middleware = middleware.filter { !policy.disabledMiddleware.contains($0.name) }
+        if gated {
+            middleware += [
+                TextToolsMiddleware(root: workspace),
+                GitToolsMiddleware(root: workspace),
+                MacToolsMiddleware(root: workspace)
+            ]
+            if policy.localShellEnabled { middleware.append(ShellToolsMiddleware(root: workspace)) }
+        }
+        // Shell's presence is decided by the sandbox mode just above (and mirrored in
+        // `policy.expand()`), so it is exempt from the generic disable filter - otherwise the two
+        // layers could disagree about whether it runs.
+        middleware = middleware.filter { $0.name == "shell" || !policy.disabledMiddleware.contains($0.name) }
         if !mcpTools.isEmpty { middleware.append(MCPMiddleware(tools: mcpTools)) }
 
         // MCP tools default to "ask" (outward-facing - they do whatever the server does),
@@ -75,10 +115,7 @@ enum MispherDeepAgent {
         for (name, mode) in mcpApprovalDefaults { mcpDefaults[name] = mode }
         let expansion = policy.expand(extraDefaults: mcpDefaults)
 
-        // Gating (and real-disk access) only applies when there's an approver to ask; otherwise
-        // the agent runs ungated on the in-memory scratch filesystem, as before. Deny-mode tools
-        // are auto-rejected before they ever reach the user.
-        let gated = approvalHandler != nil
+        // Deny-mode tools are auto-rejected before they ever reach the user.
         let handler = approvalHandler.map {
             denyEnforcingApprovalHandler($0, denyToolNames: expansion.denyToolNames)
         }
@@ -89,9 +126,7 @@ enum MispherDeepAgent {
             subagents: vision.map { [$0] } ?? [],
             middleware: middleware,
             memory: memory,
-            backend: gated
-                ? LocalFilesystemBackend(rootURL: workingDirectory ?? FileManager.default.homeDirectoryForCurrentUser)
-                : nil,
+            backend: gated ? LocalFilesystemBackend(rootURL: workspace.rootURL) : nil,
             interruptOn: gated ? expansion.interruptOn : [:],
             approvalHandler: handler,
             includeFilesystem: !policy.disabledMiddleware.contains("filesystem"),
