@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-08-06
+
 ### Changed
 
 - **The Ask agent's planner defaults to LFM2.5 2.6B (8-bit) instead of the 8B-A1B MoE.** ~2.9 GB
@@ -36,6 +38,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   stack with resumable transfers and pre-cache artifact validation. The requirement is now
   `exactVersion` rather than `upToNextMajorVersion`: this library has removed public API in a patch
   release, so a floating requirement is not safe here.
+
+## [1.0.6] - 2026-08-05
 
 ### Fixed
 
