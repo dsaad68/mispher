@@ -12,29 +12,31 @@ enum AsrModel: String, CaseIterable, Identifiable, Sendable {
     case nemotronMultilingual
     /// Parakeet TDT v3 — batch, 25 European languages.
     case parakeetTdtV3
-    /// Parakeet CTC — batch, Mandarin Chinese, int8 encoder (smaller, ANE).
-    case parakeetCtcInt8
-    /// Parakeet CTC — batch, Mandarin Chinese, fp32 encoder (higher precision).
-    case parakeetCtcFp32
+    /// Paraformer-large (zh) — batch, Mandarin Chinese, int8 weights (smaller, ANE).
+    case paraformerZhInt8
+    /// Paraformer-large (zh) — batch, Mandarin Chinese, fp16 weights (ANE).
+    case paraformerZhFp16
     /// Qwen3-ASR via local llama-server (HTTP), Chinese.
     case qwenChinese
 
     var id: String { rawValue }
 
-    /// For the two CTC rows, which encoder precision this case runs (nil for non-CTC).
-    var ctcUseInt8: Bool? {
+    /// For the two Paraformer rows, which weight precision this case runs (nil otherwise).
+    /// Kept as a `Bool?` rather than FluidAudio's `ParaformerPrecision` so the model layer
+    /// stays free of the ASR dependency.
+    var paraformerUseInt8: Bool? {
         switch self {
-        case .parakeetCtcInt8: return true
-        case .parakeetCtcFp32: return false
+        case .paraformerZhInt8: return true
+        case .paraformerZhFp16: return false
         default: return nil
         }
     }
 
-    /// Rows that share one on-disk download. The CTC int8/fp32 variants come from a single
-    /// FluidAudio bundle (both encoders), so downloading or deleting one affects both.
+    /// Rows that share one on-disk download. The Paraformer int8/fp16 variants come from a
+    /// single FluidAudio repo (both precisions), so downloading or deleting one affects both.
     var downloadSiblings: [AsrModel] {
         switch self {
-        case .parakeetCtcInt8, .parakeetCtcFp32: return [.parakeetCtcInt8, .parakeetCtcFp32]
+        case .paraformerZhInt8, .paraformerZhFp16: return [.paraformerZhInt8, .paraformerZhFp16]
         default: return [self]
         }
     }
@@ -45,8 +47,8 @@ enum AsrModel: String, CaseIterable, Identifiable, Sendable {
         case .parakeetEouEnglish: return "Parakeet EOU"
         case .nemotronMultilingual: return "Nemotron Multilingual"
         case .parakeetTdtV3: return "Parakeet TDT v3"
-        case .parakeetCtcInt8: return "Parakeet CTC 中文 · int8"
-        case .parakeetCtcFp32: return "Parakeet CTC 中文 · fp32"
+        case .paraformerZhInt8: return "Paraformer 中文 · int8"
+        case .paraformerZhFp16: return "Paraformer 中文 · fp16"
         case .qwenChinese: return "Qwen3-ASR"
         }
     }
@@ -57,8 +59,8 @@ enum AsrModel: String, CaseIterable, Identifiable, Sendable {
         case .parakeetEouEnglish: return "Parakeet EOU"
         case .nemotronMultilingual: return "Nemotron"
         case .parakeetTdtV3: return "Parakeet v3"
-        case .parakeetCtcInt8: return "CTC int8"
-        case .parakeetCtcFp32: return "CTC fp32"
+        case .paraformerZhInt8: return "Paraformer int8"
+        case .paraformerZhFp16: return "Paraformer fp16"
         case .qwenChinese: return "Qwen"
         }
     }
@@ -69,8 +71,8 @@ enum AsrModel: String, CaseIterable, Identifiable, Sendable {
         case .parakeetEouEnglish: return "Streaming · English · ~0.5 GB"
         case .nemotronMultilingual: return "Streaming · 40 languages · ~1.1 GB"
         case .parakeetTdtV3: return "Batch · 25 European langs · ~1.1 GB"
-        case .parakeetCtcInt8: return "Batch · Mandarin 中文 · int8 · ~1.1 GB"
-        case .parakeetCtcFp32: return "Batch · Mandarin 中文 · fp32 · ~1.1 GB"
+        case .paraformerZhInt8: return "Batch · Mandarin 中文 · int8 · ~0.2 GB"
+        case .paraformerZhFp16: return "Batch · Mandarin 中文 · fp16 · ~0.4 GB"
         case .qwenChinese: return "Server · Chinese · llama-server"
         }
     }
@@ -79,7 +81,7 @@ enum AsrModel: String, CaseIterable, Identifiable, Sendable {
     var isStreaming: Bool {
         switch self {
         case .parakeetEouEnglish, .nemotronMultilingual: return true
-        case .parakeetTdtV3, .parakeetCtcInt8, .parakeetCtcFp32, .qwenChinese: return false
+        case .parakeetTdtV3, .paraformerZhInt8, .paraformerZhFp16, .qwenChinese: return false
         }
     }
 

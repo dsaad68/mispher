@@ -29,6 +29,16 @@ extension TranscriptionViewModel {
 
     static func loadSelectedModel() -> AsrModel {
         let raw = UserDefaults.standard.string(forKey: selectedModelKey)
-        return raw.flatMap(AsrModel.init(rawValue:)) ?? .parakeetEouEnglish
+        guard let raw else { return .parakeetEouEnglish }
+        return AsrModel(rawValue: raw) ?? renamedModels[raw] ?? .parakeetEouEnglish
     }
+
+    /// Raw values of retired cases, mapped to what replaced them. Without this a user who
+    /// had picked a renamed model is silently dropped back to the English default. The
+    /// Parakeet CTC zh-CN rows went first: FluidAudio deleted that experimental model, and
+    /// Mandarin now runs on Paraformer-large (zh) at the matching precision.
+    private static let renamedModels: [String: AsrModel] = [
+        "parakeetCtcInt8": .paraformerZhInt8,
+        "parakeetCtcFp32": .paraformerZhFp16
+    ]
 }

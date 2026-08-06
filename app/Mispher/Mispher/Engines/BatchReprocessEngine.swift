@@ -1,7 +1,7 @@
 import Foundation
 
 /// A batch transcription backend wrapped by `BatchReprocessEngine`. Implementations
-/// own a FluidAudio batch manager (Parakeet TDT v3, Parakeet CTC zh-CN) and turn a
+/// own a FluidAudio batch manager (Parakeet TDT v3, Paraformer-large zh) and turn a
 /// snapshot of accumulated audio into text. Backends are actors, hence `Sendable`.
 protocol BatchTranscriber: Sendable {
     /// Download/load the model. `status` reports progress to the UI.

@@ -1,0 +1,12 @@
+.DS_Store
+
+# Xcode build artifacts & per-user state
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Swift build artifacts
+.build/
+.swiftpm/
+

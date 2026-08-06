@@ -101,8 +101,8 @@ extension TranscriptionViewModel {
         case .parakeetEouEnglish: return ParakeetEngine()
         case .nemotronMultilingual: return NemotronMultilingualEngine(language: nemotronLanguage)
         case .parakeetTdtV3: return BatchReprocessEngine(backend: ParakeetTdtBackend())
-        case .parakeetCtcInt8: return BatchReprocessEngine(backend: CtcZhCnBackend(useInt8: true))
-        case .parakeetCtcFp32: return BatchReprocessEngine(backend: CtcZhCnBackend(useInt8: false))
+        case .paraformerZhInt8: return BatchReprocessEngine(backend: ParaformerZhBackend(useInt8: true))
+        case .paraformerZhFp16: return BatchReprocessEngine(backend: ParaformerZhBackend(useInt8: false))
         case .qwenChinese: return QwenEngine(baseURL: qwenServerURL)
         }
     }

@@ -17,6 +17,12 @@ enum ModelStore {
             .appendingPathComponent("Models", isDirectory: true)
     }
 
+    /// `…/FluidAudio/Models/paraformer-large-zh`. FluidAudio derives this from the repo
+    /// name but exposes no accessor for it, so it is recomposed from the same pieces.
+    static var paraformerDirectory: URL {
+        cacheRoot.appendingPathComponent(Repo.paraformerLargeZh.folderName, isDirectory: true)
+    }
+
     // MARK: - Presence
 
     static func isDownloaded(_ model: AsrModel) -> Bool {
@@ -43,9 +49,12 @@ enum ModelStore {
             return AsrModels.modelsExist(
                 at: AsrModels.defaultCacheDirectory(for: .v3), version: .v3
             )
-        case .parakeetCtcInt8, .parakeetCtcFp32:
-            // Both precisions live in one bundle (downloaded together).
-            return CtcZhCnModels.modelsExist(at: CtcZhCnModels.defaultCacheDirectory())
+        case .paraformerZhInt8, .paraformerZhFp16:
+            // Both precisions live in one bundle (downloaded together), but each row
+            // still checks its own weights so a partial fetch can't report as complete.
+            return ParaformerModels.modelsExist(
+                at: paraformerDirectory, precision: model.paraformerUseInt8 == true ? .int8 : .fp16
+            )
         }
     }
 
@@ -55,7 +64,7 @@ enum ModelStore {
         _ model: AsrModel,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws {
-        let handler: DownloadUtils.ProgressHandler = { p in progress(p.fractionCompleted) }
+        let handler: ProgressHandler = { p in progress(p.fractionCompleted) }
 
         switch model {
         case .qwenChinese:
@@ -79,10 +88,10 @@ enum ModelStore {
             _ = try await AsrModels.download(
                 version: .v3, encoderPrecision: .int8, progressHandler: handler
             )
-        case .parakeetCtcInt8, .parakeetCtcFp32:
-            // One bundle carries both encoders, so either row fetches both precisions.
-            _ = try await CtcZhCnModels.download(
-                useInt8Encoder: true, downloadBothEncoders: true, progressHandler: handler
+        case .paraformerZhInt8, .paraformerZhFp16:
+            // One repo carries both precisions, so either row fetches both.
+            _ = try await ParaformerModels.download(
+                precision: model.paraformerUseInt8 == true ? .int8 : .fp16, progressHandler: handler
             )
         }
     }
@@ -100,8 +109,8 @@ enum ModelStore {
             directory = cacheRoot.appendingPathComponent("nemotron-multilingual")
         case .parakeetTdtV3:
             directory = AsrModels.defaultCacheDirectory(for: .v3)
-        case .parakeetCtcInt8, .parakeetCtcFp32:
-            directory = CtcZhCnModels.defaultCacheDirectory()
+        case .paraformerZhInt8, .paraformerZhFp16:
+            directory = paraformerDirectory
         }
 
         guard let directory else { return }
