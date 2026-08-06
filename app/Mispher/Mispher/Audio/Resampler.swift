@@ -1,7 +1,7 @@
 import AVFoundation
 
 /// One-shot resampler: mono float samples at an arbitrary source rate → 16 kHz
-/// mono float. Needed by the Parakeet CTC Chinese path, which expects 16 kHz
+/// mono float. Needed by the Paraformer Chinese path, which expects 16 kHz
 /// `[Float]` directly (the TDT and Nemotron managers resample internally).
 enum Resampler {
     static func to16kMono(_ samples: [Float], sourceRate: Double) -> [Float] {

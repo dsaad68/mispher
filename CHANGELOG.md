@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Mandarin transcription moves from Parakeet CTC zh-CN to Paraformer-large (zh).** FluidAudio
+  deleted the CTC zh-CN model in 0.15.x for being experimental, so the two Chinese rows now run
+  Paraformer: a non-autoregressive SANM encoder with a CIF predictor and a parallel decoder, all on
+  the ANE. FluidAudio measures it at 2.12% CER on AISHELL-1 against 3.09% for the multilingual
+  alternative, and the download drops from ~1.1 GB to ~0.2 GB (int8) or ~0.4 GB (fp16). The two rows
+  are now int8 and fp16 rather than int8 and fp32, and a saved selection of either old row carries
+  over to the matching precision instead of silently reverting to the English default.
+
+  Paraformer joins its character tokens directly and only emits a space for a SentencePiece word
+  boundary, so the CJK space-collapsing pass the CTC decoder needed is gone - it would have eaten
+  the legitimate space in mixed Chinese/Latin output.
+
+  The old `parakeet-ctc-*` bundle is not removed automatically; delete it from Settings before
+  updating, or remove it by hand from `~/Library/Application Support/FluidAudio/Models`.
+
+- **FluidAudio 0.15.0 -> 0.15.5**, pinned exactly. Besides the model swap this brings a repaired
+  Nemotron multilingual tokenizer on download, removal of chunk-seam word drops and duplicates in
+  offline transcription, a cold-start fix in the native-Swift mel front-end, and a rebuilt download
+  stack with resumable transfers and pre-cache artifact validation. The requirement is now
+  `exactVersion` rather than `upToNextMajorVersion`: this library has removed public API in a patch
+  release, so a floating requirement is not safe here.
+
 ### Fixed
 
 - **The setup window no longer opens far taller than the screen.** On first launch the Welcome /
