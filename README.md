@@ -74,7 +74,7 @@ You decide which tools the agent may use and how each call is approved - **appro
 > Apple Silicon. There is no server to send audio to, no account to create, and nothing to opt out of
 > - because there's nowhere for your words to go.
 
-Mispher uses [LFM2.5](https://huggingface.co/LiquidAI) models (an 8B-A1B planner and a vision model)
+Mispher uses [LFM2.5](https://huggingface.co/LiquidAI) models (a 2.6B planner and an optional vision model)
 for the agent and dedicated speech models for transcription, all via
 [MLX](https://github.com/ml-explore/mlx-swift).
 
