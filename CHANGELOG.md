@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-08-06
+
 ### Added
 
 - **A Cache tab, for the prefill cache nothing used to show you.** The agent's prompt is the same
@@ -23,8 +25,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   setup offers them in one place, and Settings - Middleware now lists only capabilities the app can
   really run. Each tool still asks before it runs, and shell commands that could destroy data are
   blocked outright.
-
-## [1.1.0] - 2026-08-06
 
 ### Changed
 
