@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The Ask agent's planner defaults to LFM2.5 2.6B (8-bit) instead of the 8B-A1B MoE.** ~2.9 GB
+  rather than ~9 GB: a first run that completes on any Apple Silicon Mac without a long download
+  and without the planner competing with everything else for memory. The 2.6B reasons before
+  answering and runs its full 128k context, so the trade is size, not capability class. The MoE
+  remains one pick away in Settings - Ask, and existing installs keep whatever planner they have
+  already got.
+
 ### Fixed
 
 - **The setup window no longer opens far taller than the screen.** On first launch the Welcome /

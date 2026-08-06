@@ -18,7 +18,12 @@ public struct DeepAgentVariant: Identifiable, Sendable, Hashable {
 
     /// Defaults used until the user picks their own in the Ask settings tab. Vision defaults to none
     /// (an empty id runs the planner blind); the user can enable a VLM in the Ask settings tab.
-    public static let defaultPlannerID = "LiquidAI/LFM2.5-8B-A1B-MLX-8bit"
+    ///
+    /// The planner defaults to LFM2.5 2.6B at 8-bit: ~2.9 GB against the 8B-A1B MoE's ~9 GB, which
+    /// is the difference between a first run that works on any Apple Silicon Mac and one that
+    /// downloads for a long time and then competes with everything else for memory. The MoE is
+    /// still there for anyone who wants it.
+    public static let defaultPlannerID = "LiquidAI/LFM2.5-2.6B-MLX/8bit"
     public static let defaultVisionID = ""
     public static let defaultIdleMinutes = 10
 

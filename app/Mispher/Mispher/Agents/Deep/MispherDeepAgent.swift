@@ -2,7 +2,7 @@ import DeepAgents
 import DeepAgentsMacTools
 import Foundation
 
-/// Mispher's concrete deep agent: a text **planner** (LFM2.5 8B-A1B) that breaks work into todos,
+/// Mispher's concrete deep agent: a text **planner** (LFM2.5, 2.6B by default) that breaks work into todos,
 /// keeps working state on the shared filesystem, and delegates isolated subtasks — including
 /// **vision** — to subagents. Built on the generic
 /// ``createDeepAgent(model:tools:systemPrompt:subagents:middleware:memory:backend:interruptOn:approvalHandler:includeFilesystem:includeGeneralPurpose:maxIterations:messageLog:)``,
