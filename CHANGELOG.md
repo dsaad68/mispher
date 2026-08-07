@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Steps that ran at the same time are marked `∥N`.** A round's read-only tools (reads, `grep`,
+  `git_*`) now run concurrently, so the timeline says which ones were a group - three chips each
+  taking 0.1s otherwise look exactly like three sequential calls, when the round actually cost one
+  wait instead of three. A step that ran on its own is unchanged.
+
+### Fixed
+
+- **A tool's output reaches the chip it belongs to.** The timeline attached a result to the most
+  recent unfinished chip with the same name, which was unambiguous only while a round's tools ran
+  one at a time. With three `read_file` calls open at once it was a coin flip. Steps are now keyed
+  to the tool call, so results, streamed progress and failures land on the right chip.
+
 ## [1.1.0] - 2026-08-06
 
 ### Added
