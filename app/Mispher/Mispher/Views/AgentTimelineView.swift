@@ -28,7 +28,7 @@ struct AgentTimelineView: View {
                     case .tool(let name, let input, let output, let imageURL, let subagent, let done):
                         ToolStepView(
                             name: name, input: input, output: output, imageURL: imageURL,
-                            subagent: subagent, done: done
+                            subagent: subagent, done: done, parallelCount: batchSize(of: step)
                         )
                     case .todos(let todos):
                         TodoStepView(todos: todos)
@@ -36,6 +36,14 @@ struct AgentTimelineView: View {
                 }
             }
         }
+    }
+
+    /// How many calls ran in `step`'s concurrent batch - 1 when it ran on its own. The batch
+    /// announces all of its calls before any finishes, so by the time anything renders the group
+    /// is complete.
+    private func batchSize(of step: AgentStep) -> Int {
+        guard let batchID = step.batchID else { return 1 }
+        return steps.count { $0.batchID == batchID }
     }
 }
 
@@ -51,6 +59,9 @@ struct ToolStepView: View {
     var subagent: String?
     /// False while the tool is still running (keeps the disclosure open, output streaming).
     var done = true
+    /// How many calls ran together in this one's batch; 1 (the default) means it ran on its own
+    /// and the header shows no parallel marker.
+    var parallelCount = 1
 
     /// True while the captured image is shown enlarged in a sheet.
     @State private var enlarged = false
@@ -58,10 +69,13 @@ struct ToolStepView: View {
     /// on every render - i.e. per streamed token - making large screenshots jank the reply.
     @State private var loadedImage: NSImage?
 
-    /// "task → vision" for a subagent delegation; the friendly tool name otherwise.
+    /// "task → vision" for a subagent delegation; the friendly tool name otherwise. A call that ran
+    /// concurrently with others carries a "∥3" marker: three chips that each took 0.1s look exactly
+    /// like three sequential calls otherwise, and the point of the round is that they cost one wait.
     private var label: String {
-        if name == "task", let subagent { return "task → \(subagent)" }
-        return TranscriptionViewModel.friendlyToolName(name)
+        var text = TranscriptionViewModel.friendlyToolName(name)
+        if name == "task", let subagent { text = "task → \(subagent)" }
+        return parallelCount > 1 ? "\(text)  ∥\(parallelCount)" : text
     }
 
     /// A distinct icon for a `task` (subagent delegation) so it reads apart from ordinary tools.

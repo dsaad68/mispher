@@ -11,10 +11,14 @@ import Foundation
 public struct AgentStep: Identifiable, Sendable {
     public let id: UUID
     public var kind: Kind
+    /// The concurrent batch this tool call ran in, shared with its siblings; nil when it ran on
+    /// its own. Steps of one batch really did run at the same time, and the timeline says so.
+    public var batchID: UUID?
 
-    public init(id: UUID = UUID(), kind: Kind) {
+    public init(id: UUID = UUID(), kind: Kind, batchID: UUID? = nil) {
         self.id = id
         self.kind = kind
+        self.batchID = batchID
     }
 
     public enum Kind: Sendable {
@@ -75,11 +79,15 @@ public struct AgentTimelineBuilder {
                 answer = parsed.answer
             }
 
-        case .toolStarted(let name, let input, let callID):
+        case .toolStarted(let name, let input, let callID, let batchID):
             guard name != Self.todosToolName else { break }
             // The step is keyed by the tool call, so the round's later events reach this exact card
             // even when several tools are running at once (see the pairing note on `AgentEvent`).
-            steps.append(AgentStep(id: callID ?? UUID(), kind: .tool(name: name, input: input, output: nil)))
+            steps.append(AgentStep(
+                id: callID ?? UUID(),
+                kind: .tool(name: name, input: input, output: nil),
+                batchID: batchID
+            ))
 
         case .toolProgress(let name, let subagent, let delta, let callID):
             appendToolProgress(name: name, subagent: subagent, delta: delta, callID: callID)

@@ -255,6 +255,20 @@ struct AgentTimelineBuilderTests {
         #expect(outputs == ["done one", "second…"])
     }
 
+    /// Steps carry the batch they ran in, so the view can mark the chips that really did run at
+    /// the same time; a call that ran alone carries none.
+    @Test func stepsRecordTheBatchTheyRanIn() {
+        let batch = UUID()
+        let ids = [UUID(), UUID(), UUID()]
+        let builder = build([
+            .toolStarted(name: "read_file", input: "a", callID: ids[0], batchID: batch),
+            .toolStarted(name: "read_file", input: "b", callID: ids[1], batchID: batch),
+            .toolStarted(name: "write_file", input: "c", callID: ids[2])
+        ])
+
+        #expect(builder.steps.map(\.batchID) == [batch, batch, nil])
+    }
+
     /// An event with no call id (a host-synthesized one) still falls back to name matching.
     @Test func anEventWithoutACallIDStillAttachesByName() {
         let builder = build([
