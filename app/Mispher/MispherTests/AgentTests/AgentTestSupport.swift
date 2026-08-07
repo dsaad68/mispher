@@ -307,25 +307,25 @@ extension [AgentEvent] {
     }
 
     public var toolStartedNames: [String] {
-        compactMap { if case .toolStarted(let n, _) = $0 { return n } else { return nil } }
+        compactMap { if case .toolStarted(let n, _, _) = $0 { return n } else { return nil } }
     }
 
     public var toolStarts: [(name: String, input: String)] {
-        compactMap { if case .toolStarted(let n, let i) = $0 { return (n, i) } else { return nil } }
+        compactMap { if case .toolStarted(let n, let i, _) = $0 { return (n, i) } else { return nil } }
     }
 
     public var toolCompletedResults: [(name: String, result: String)] {
         compactMap {
-            if case .toolCompleted(let n, let r, _, _) = $0 { return (n, r) } else { return nil }
+            if case .toolCompleted(let n, let r, _, _, _) = $0 { return (n, r) } else { return nil }
         }
     }
 
     public var toolFailedNames: [String] {
-        compactMap { if case .toolFailed(let n, _) = $0 { return n } else { return nil } }
+        compactMap { if case .toolFailed(let n, _, _) = $0 { return n } else { return nil } }
     }
 
     public var toolFailures: [(name: String, error: String)] {
-        compactMap { if case .toolFailed(let n, let e) = $0 { return (n, e) } else { return nil } }
+        compactMap { if case .toolFailed(let n, let e, _) = $0 { return (n, e) } else { return nil } }
     }
 
     public var todoUpdates: [[TodoItem]] {

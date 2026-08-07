@@ -245,8 +245,8 @@ extension MlxModelManager {
                 } else {
                     committedLength = result.answer.count
                 }
-            case .toolStarted(let name, let input): result.started.append((name, input))
-            case .toolCompleted(let name, let output, _, _): result.completed.append((name, output))
+            case .toolStarted(let name, let input, _): result.started.append((name, input))
+            case .toolCompleted(let name, let output, _, _, _): result.completed.append((name, output))
             case .todosUpdated(let todos): result.todos = todos
             default: break
             }

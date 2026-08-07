@@ -75,18 +75,20 @@ public struct AgentTimelineBuilder {
                 answer = parsed.answer
             }
 
-        case .toolStarted(let name, let input):
+        case .toolStarted(let name, let input, let callID):
             guard name != Self.todosToolName else { break }
-            steps.append(AgentStep(kind: .tool(name: name, input: input, output: nil)))
+            // The step is keyed by the tool call, so the round's later events reach this exact card
+            // even when several tools are running at once (see the pairing note on `AgentEvent`).
+            steps.append(AgentStep(id: callID ?? UUID(), kind: .tool(name: name, input: input, output: nil)))
 
-        case .toolProgress(let name, let subagent, let delta):
-            appendToolProgress(name: name, subagent: subagent, delta: delta)
+        case .toolProgress(let name, let subagent, let delta, let callID):
+            appendToolProgress(name: name, subagent: subagent, delta: delta, callID: callID)
 
-        case .toolCompleted(let name, let result, let imageURL, _):
-            setToolOutput(name: name, output: result, imageURL: imageURL)
+        case .toolCompleted(let name, let result, let imageURL, _, let callID):
+            setToolOutput(name: name, output: result, imageURL: imageURL, callID: callID)
 
-        case .toolFailed(let name, let error):
-            setToolOutput(name: name, output: "⚠️ \(error)")
+        case .toolFailed(let name, let error, let callID):
+            setToolOutput(name: name, output: "⚠️ \(error)", callID: callID)
 
         case .todosUpdated(let todos):
             steps.append(AgentStep(kind: .todos(todos)))
@@ -104,13 +106,12 @@ public struct AgentTimelineBuilder {
         steps.append(AgentStep(kind: .reasoning(text)))
     }
 
-    private mutating func setToolOutput(name: String, output: String, imageURL: URL? = nil) {
+    private mutating func setToolOutput(
+        name: String, output: String, imageURL: URL? = nil, callID: UUID? = nil
+    ) {
         guard name != Self.todosToolName else { return }
         guard
-            let index = steps.lastIndex(where: {
-                if case .tool(let n, _, _, _, _, let done) = $0.kind { return n == name && !done }
-                return false
-            }),
+            let index = openToolStep(name: name, callID: callID),
             case .tool(let n, let input, _, let existingImage, let subagent, _) = steps[index].kind
         else { return }
         steps[index].kind = .tool(
@@ -119,15 +120,30 @@ public struct AgentTimelineBuilder {
         )
     }
 
-    /// Accumulate a still-running tool's streamed output and attach its subagent label. Matches the
-    /// most recent not-yet-`done` step with this name; an empty `delta` only sets the label.
-    private mutating func appendToolProgress(name: String, subagent: String?, delta: String) {
+    /// The still-running step an event belongs to: the one keyed by its `callID`, since a round's
+    /// tools may run at once and "the most recent card with this name" would be a coin flip between
+    /// three open `read_file`s. Without an id, fall back to that older rule.
+    private func openToolStep(name: String, callID: UUID?) -> Int? {
+        if let callID {
+            return steps.firstIndex {
+                guard case .tool(_, _, _, _, _, let done) = $0.kind else { return false }
+                return $0.id == callID && !done
+            }
+        }
+        return steps.lastIndex {
+            if case .tool(let n, _, _, _, _, let done) = $0.kind { return n == name && !done }
+            return false
+        }
+    }
+
+    /// Accumulate a still-running tool's streamed output and attach its subagent label; an empty
+    /// `delta` only sets the label.
+    private mutating func appendToolProgress(
+        name: String, subagent: String?, delta: String, callID: UUID? = nil
+    ) {
         guard name != Self.todosToolName else { return }
         guard
-            let index = steps.lastIndex(where: {
-                if case .tool(let n, _, _, _, _, let done) = $0.kind { return n == name && !done }
-                return false
-            }),
+            let index = openToolStep(name: name, callID: callID),
             case .tool(let n, let input, let output, let image, let existingSub, _) = steps[index].kind
         else { return }
         steps[index].kind = .tool(

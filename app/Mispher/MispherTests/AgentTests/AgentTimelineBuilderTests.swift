@@ -1,6 +1,7 @@
 import DeepAgents
 import DeepAgentsMacTools
 import DeepAgentsMLX
+import Foundation
 @testable import Mispher
 import Testing
 
@@ -204,6 +205,67 @@ struct AgentTimelineBuilderTests {
             #expect(r.contains("and inline"))
         } else {
             Issue.record("expected a merged reasoning step")
+        }
+    }
+
+    // MARK: - Parallel tool calls in one round
+
+    /// Three same-named calls open at once and finish out of order: each result must land on its
+    /// own chip. Matching on the tool name would put the first result on the wrong one.
+    @Test func parallelCallsOfOneToolEachKeepTheirOwnOutput() {
+        let ids = [UUID(), UUID(), UUID()]
+        let builder = build([
+            .toolStarted(name: "read_file", input: "file_path: a.txt", callID: ids[0]),
+            .toolStarted(name: "read_file", input: "file_path: b.txt", callID: ids[1]),
+            .toolStarted(name: "read_file", input: "file_path: c.txt", callID: ids[2]),
+            .toolCompleted(name: "read_file", result: "C", callID: ids[2]),
+            .toolCompleted(name: "read_file", result: "A", callID: ids[0]),
+            .toolCompleted(name: "read_file", result: "B", callID: ids[1]),
+            .roundCompleted(hadToolCalls: true)
+        ])
+
+        // Chips stay in call order; each holds the result of its own call.
+        var inputs: [String] = []
+        var outputs: [String?] = []
+        for step in builder.steps {
+            guard case .tool(_, let input, let output, _, _, _) = step.kind else { continue }
+            inputs.append(input)
+            outputs.append(output)
+        }
+        #expect(inputs == ["file_path: a.txt", "file_path: b.txt", "file_path: c.txt"])
+        #expect(outputs == ["A", "B", "C"])
+        #expect(builder.steps.map(\.id) == ids)
+    }
+
+    /// A subagent's streamed progress reaches the call that produced it, not the other open one.
+    @Test func parallelProgressReachesItsOwnChip() {
+        let ids = [UUID(), UUID()]
+        let builder = build([
+            .toolStarted(name: "fetch", input: "url: one", callID: ids[0]),
+            .toolStarted(name: "fetch", input: "url: two", callID: ids[1]),
+            .toolProgress(name: "fetch", subagent: nil, delta: "second…", callID: ids[1]),
+            .toolCompleted(name: "fetch", result: "done one", callID: ids[0])
+        ])
+
+        var outputs: [String?] = []
+        for step in builder.steps {
+            guard case .tool(_, _, let output, _, _, _) = step.kind else { continue }
+            outputs.append(output)
+        }
+        #expect(outputs == ["done one", "second…"])
+    }
+
+    /// An event with no call id (a host-synthesized one) still falls back to name matching.
+    @Test func anEventWithoutACallIDStillAttachesByName() {
+        let builder = build([
+            .toolStarted(name: "read_clipboard", input: ""),
+            .toolCompleted(name: "read_clipboard", result: "hello")
+        ])
+        if case .tool(_, _, let output, _, _, let done) = builder.steps.first?.kind {
+            #expect(output == "hello")
+            #expect(done)
+        } else {
+            Issue.record("expected one completed tool chip")
         }
     }
 }
